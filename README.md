@@ -72,7 +72,7 @@ PublicSafetyAI/
 
 ### 1. Clone the repo
 ```bash
-git clone https://github.com/YOUR_USERNAME/PublicSafetyAI.git
+git clone https://github.com/Alroy10/PublicSafetyAI.git
 cd PublicSafetyAI
 ```
 
