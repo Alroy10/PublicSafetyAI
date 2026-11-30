@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<title>AI Public Safety Dashboard</title>
+
+<link rel="stylesheet"
+href="{{ url_for('static', filename='style.css') }}">
+
+</head>
+
+<body>
+
+<div class="header">
+
+<h1>AI PUBLIC SAFETY & THREAT DETECTION SYSTEM</h1>
+
+</div>
+
+<div class="container">
+
+<div class="card camera">
+
+<h2> Live Camera</h2>
+
+<img src="{{ url_for('video_feed') }}" class="video-feed">
+
+</div>
+
+<div class="card threat">
+
+<h2> Threat Status</h2>
+
+<h1 id="threatStatus" class="safe">SAFE</h1>
+
+<p id="objectLabel">Object : None</p>
+
+<p id="confidence">Confidence : 0%</p>
+
+</div>
+
+<div class="card incidents">
+
+<h2> Recent Incidents</h2>
+
+
+<table id="incidentTable" border="1">
+
+<thead>
+<tr>
+<th>Timestamp</th>
+<th>Object</th>
+<th>Confidence</th>
+<th>Threat</th>
+</tr>
+</thead>
+
+<tbody>
+
+</tbody>
+
+</table>
+<p>No incidents yet.</p>
+
+</div>
+
+<div class="card evidence">
+
+<h2>Latest Evidence</h2>
+
+<img
+    id="evidenceImage"
+    src=""
+    style="width:100%; border-radius:10px; display:none;"
+>
+
+<p id="noEvidence">
+No evidence captured.
+</p>
+
+</div>
+<div class="card statistics">
+
+<h2> Statistics</h2>
+
+<div class="stats">
+<div>Threats<br><span id="totalAlerts">0</span></div>
+
+<div>Gun<br><span id="gunCount">0</span></div>
+
+<div>Knife<br><span id="knifeCount">0</span></div>
+
+<div>Fire<br><span id="fireCount">0</span></div>
+
+<div>Smoke<br><span id="smokeCount">0</span></div>
+
+<div>Heavy Weapon<br><span id="heavyCount">0</span></div>
+
+</div>
+
+<div class="card alarm">
+
+<h2>🔊 Alarm Status</h2>
+
+<h1 id="alarmStatus" class="off">OFF</h1>
+
+</div>
+
+</div>
+<script>
+
+async function updateStatus(){
+
+    const response = await fetch("/status");
+
+    const data = await response.json();
+
+    document.getElementById("threatStatus").innerHTML =
+        data.threat;
+
+    document.getElementById("objectLabel").innerHTML =
+        "Object : " + data.label;
+
+    document.getElementById("confidence").innerHTML =
+        "Confidence : " + (data.confidence*100).toFixed(1) + "%";
+const alarm = document.getElementById("alarmStatus");
+
+if (data.alarm){
+
+    alarm.innerHTML = "ON";
+
+    alarm.className = "on";
+
+}
+else{
+
+    alarm.innerHTML = "OFF";
+
+    alarm.className = "off";
+
+}
+}
+
+setInterval(updateStatus,500);
+
+</script>
+<script>
+
+async function loadIncidents(){
+
+    const response = await fetch("/incidents");
+
+    const data = await response.json();
+
+    const tbody = document.querySelector("#incidentTable tbody");
+
+    tbody.innerHTML = "";
+
+    data.forEach(item=>{
+
+        tbody.innerHTML += `
+        <tr>
+            <td>${item.Timestamp}</td>
+            <td>${item.Object}</td>
+            <td>${item.Confidence}</td>
+            <td>${item.Threat}</td>
+        </tr>
+        `;
+    });
+
+}
+
+setInterval(loadIncidents,1000);
+
+loadIncidents();
+
+</script>
+<script>
+
+async function loadStatistics(){
+
+    const response = await fetch("/statistics");
+
+    const data = await response.json();
+
+    document.getElementById("totalAlerts").innerHTML = data.total;
+    document.getElementById("gunCount").innerHTML = data.gun;
+    document.getElementById("knifeCount").innerHTML = data.knife;
+    document.getElementById("fireCount").innerHTML = data.fire;
+    document.getElementById("smokeCount").innerHTML = data.smoke;
+    document.getElementById("heavyCount").innerHTML = data.heavy;
+
+}
+
+loadStatistics();
+
+setInterval(loadStatistics,1000);
+
+</script>
+<script>
+
+async function loadEvidence(){
+
+    const response = await fetch("/latest_evidence");
+
+    const data = await response.json();
+
+    const image = document.getElementById("evidenceImage");
+
+    const text = document.getElementById("noEvidence");
+
+    if(data.image){
+
+        image.src =
+            "/evidence/" + data.image + "?t=" + new Date().getTime();
+
+        image.style.display = "block";
+
+        text.style.display = "none";
+
+    }
+
+    else{
+
+        image.style.display = "none";
+
+        text.style.display = "block";
+
+    }
+
+}
+
+loadEvidence();
+
+setInterval(loadEvidence,2000);
+
+</script>
+</body>
+
+</html>
