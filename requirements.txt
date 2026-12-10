@@ -6,3 +6,4 @@ pandas
 pyyaml
 torch
 torchvision
+gdown
