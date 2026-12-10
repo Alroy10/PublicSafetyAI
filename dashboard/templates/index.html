@@ -1,51 +1,54 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-
 <meta charset="UTF-8">
-
 <title>AI Public Safety Dashboard</title>
 
 <link rel="stylesheet"
 href="{{ url_for('static', filename='style.css') }}">
-
 </head>
 
 <body>
 
 <div class="header">
-
 <h1>AI PUBLIC SAFETY & THREAT DETECTION SYSTEM</h1>
-
 </div>
 
 <div class="container">
 
 <div class="card camera">
 
-<h2> Live Camera</h2>
+<h2>Live Camera</h2>
 
-<img src="{{ url_for('video_feed') }}" class="video-feed">
+<video id="camera" autoplay playsinline muted></video>
+
+<img id="processedFeed" class="video-feed" style="display:none;">
+
+<div class="camera-controls">
+<button onclick="startCamera()">Start Camera</button>
+<button onclick="stopCamera()">Stop Camera</button>
+</div>
+
+<p id="cameraMessage">Click Start Camera and allow webcam access.</p>
 
 </div>
 
 <div class="card threat">
 
-<h2> Threat Status</h2>
+<h2>Threat Status</h2>
 
 <h1 id="threatStatus" class="safe">SAFE</h1>
 
 <p id="objectLabel">Object : None</p>
-
 <p id="confidence">Confidence : 0%</p>
 
 </div>
 
 <div class="card incidents">
 
-<h2> Recent Incidents</h2>
-
+<h2>Recent Incidents</h2>
 
 <table id="incidentTable" border="1">
 
@@ -58,12 +61,9 @@ href="{{ url_for('static', filename='style.css') }}">
 </tr>
 </thead>
 
-<tbody>
-
-</tbody>
+<tbody></tbody>
 
 </table>
-<p>No incidents yet.</p>
 
 </div>
 
@@ -71,95 +71,214 @@ href="{{ url_for('static', filename='style.css') }}">
 
 <h2>Latest Evidence</h2>
 
-<img
-    id="evidenceImage"
-    src=""
-    style="width:100%; border-radius:10px; display:none;"
->
+<img id="evidenceImage"
+src=""
+style="width:100%; border-radius:10px; display:none;">
 
-<p id="noEvidence">
-No evidence captured.
-</p>
+<p id="noEvidence">No evidence captured.</p>
 
 </div>
+
 <div class="card statistics">
 
-<h2> Statistics</h2>
+<h2>Statistics</h2>
 
 <div class="stats">
+
 <div>Threats<br><span id="totalAlerts">0</span></div>
-
 <div>Gun<br><span id="gunCount">0</span></div>
-
 <div>Knife<br><span id="knifeCount">0</span></div>
-
 <div>Fire<br><span id="fireCount">0</span></div>
-
 <div>Smoke<br><span id="smokeCount">0</span></div>
-
 <div>Heavy Weapon<br><span id="heavyCount">0</span></div>
 
 </div>
 
 <div class="card alarm">
 
-<h2>🔊 Alarm Status</h2>
-
+<h2>Alarm Status</h2>
 <h1 id="alarmStatus" class="off">OFF</h1>
 
 </div>
 
 </div>
+
+</div>
+
 <script>
 
-async function updateStatus(){
+let cameraStream = null;
+let processing = false;
+let cameraRunning = false;
+
+const video = document.getElementById("camera");
+const processedFeed = document.getElementById("processedFeed");
+
+
+async function startCamera() {
+
+    try {
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                width: 640,
+                height: 480
+            },
+            audio: false
+        });
+
+        video.srcObject = cameraStream;
+        video.style.display = "block";
+        processedFeed.style.display = "none";
+
+        cameraRunning = true;
+
+        document.getElementById("cameraMessage").innerText =
+            "Camera connected. Starting AI detection...";
+
+        processCameraFrames();
+
+    }
+
+    catch (error) {
+
+        document.getElementById("cameraMessage").innerText =
+            "Camera access denied or unavailable: " + error.message;
+
+    }
+
+}
+
+
+async function processCameraFrames() {
+
+    if (!cameraRunning || processing) return;
+
+    processing = true;
+
+    try {
+
+        const canvas = document.createElement("canvas");
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+
+        const context = canvas.getContext("2d");
+
+        context.drawImage(video, 0, 0);
+
+        const blob = await new Promise(resolve =>
+            canvas.toBlob(resolve, "image/jpeg", 0.7)
+        );
+
+        const formData = new FormData();
+
+        formData.append("frame", blob, "frame.jpg");
+
+        const response = await fetch("/process_frame", {
+            method: "POST",
+            body: formData
+        });
+
+        if (!response.ok) {
+            throw new Error("Frame processing failed");
+        }
+
+        const imageBlob = await response.blob();
+
+        const imageURL = URL.createObjectURL(imageBlob);
+
+        const oldURL = processedFeed.dataset.url;
+
+        processedFeed.src = imageURL;
+        processedFeed.dataset.url = imageURL;
+
+        if (oldURL) URL.revokeObjectURL(oldURL);
+
+        processedFeed.style.display = "block";
+        video.style.display = "none";
+
+        document.getElementById("cameraMessage").innerText =
+            "AI detection is running.";
+
+    }
+
+    catch (error) {
+
+        document.getElementById("cameraMessage").innerText =
+            "Processing error: " + error.message;
+
+    }
+
+    finally {
+
+        processing = false;
+
+        if (cameraRunning) {
+            setTimeout(processCameraFrames, 500);
+        }
+
+    }
+
+}
+
+
+function stopCamera() {
+
+    cameraRunning = false;
+
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+
+    video.srcObject = null;
+    video.style.display = "none";
+    processedFeed.style.display = "none";
+
+    if (processedFeed.dataset.url) {
+        URL.revokeObjectURL(processedFeed.dataset.url);
+        processedFeed.dataset.url = "";
+    }
+
+    document.getElementById("cameraMessage").innerText =
+        "Camera stopped.";
+
+}
+
+
+async function updateStatus() {
 
     const response = await fetch("/status");
-
     const data = await response.json();
 
-    document.getElementById("threatStatus").innerHTML =
-        data.threat;
-
+    document.getElementById("threatStatus").innerHTML = data.threat;
     document.getElementById("objectLabel").innerHTML =
         "Object : " + data.label;
 
     document.getElementById("confidence").innerHTML =
-        "Confidence : " + (data.confidence*100).toFixed(1) + "%";
-const alarm = document.getElementById("alarmStatus");
+        "Confidence : " + (data.confidence * 100).toFixed(1) + "%";
 
-if (data.alarm){
+    const alarm = document.getElementById("alarmStatus");
 
-    alarm.innerHTML = "ON";
-
-    alarm.className = "on";
+    alarm.innerHTML = data.alarm ? "ON" : "OFF";
+    alarm.className = data.alarm ? "on" : "off";
 
 }
-else{
 
-    alarm.innerHTML = "OFF";
+setInterval(updateStatus, 1000);
 
-    alarm.className = "off";
 
-}
-}
-
-setInterval(updateStatus,500);
-
-</script>
-<script>
-
-async function loadIncidents(){
+async function loadIncidents() {
 
     const response = await fetch("/incidents");
-
     const data = await response.json();
 
     const tbody = document.querySelector("#incidentTable tbody");
 
     tbody.innerHTML = "";
 
-    data.forEach(item=>{
+    data.forEach(item => {
 
         tbody.innerHTML += `
         <tr>
@@ -169,64 +288,52 @@ async function loadIncidents(){
             <td>${item.Threat}</td>
         </tr>
         `;
+
     });
 
 }
 
-setInterval(loadIncidents,1000);
-
+setInterval(loadIncidents, 2000);
 loadIncidents();
 
-</script>
-<script>
 
-async function loadStatistics(){
+async function loadStatistics() {
 
     const response = await fetch("/statistics");
-
     const data = await response.json();
 
-    document.getElementById("totalAlerts").innerHTML = data.total;
-    document.getElementById("gunCount").innerHTML = data.gun;
-    document.getElementById("knifeCount").innerHTML = data.knife;
-    document.getElementById("fireCount").innerHTML = data.fire;
-    document.getElementById("smokeCount").innerHTML = data.smoke;
-    document.getElementById("heavyCount").innerHTML = data.heavy;
+    document.getElementById("totalAlerts").innerHTML = data.total ?? 0;
+    document.getElementById("gunCount").innerHTML = data.gun ?? 0;
+    document.getElementById("knifeCount").innerHTML = data.knife ?? 0;
+    document.getElementById("fireCount").innerHTML = data.fire ?? 0;
+    document.getElementById("smokeCount").innerHTML = data.smoke ?? 0;
+    document.getElementById("heavyCount").innerHTML = data.heavy ?? 0;
 
 }
 
 loadStatistics();
+setInterval(loadStatistics, 3000);
 
-setInterval(loadStatistics,1000);
 
-</script>
-<script>
-
-async function loadEvidence(){
+async function loadEvidence() {
 
     const response = await fetch("/latest_evidence");
-
     const data = await response.json();
 
     const image = document.getElementById("evidenceImage");
-
     const text = document.getElementById("noEvidence");
 
-    if(data.image){
+    if (data.image) {
 
-        image.src =
-            "/evidence/" + data.image + "?t=" + new Date().getTime();
-
+        image.src = "/evidence/" + data.image + "?t=" + Date.now();
         image.style.display = "block";
-
         text.style.display = "none";
 
     }
 
-    else{
+    else {
 
         image.style.display = "none";
-
         text.style.display = "block";
 
     }
@@ -234,10 +341,9 @@ async function loadEvidence(){
 }
 
 loadEvidence();
-
-setInterval(loadEvidence,2000);
+setInterval(loadEvidence, 3000);
 
 </script>
-</body>
 
+</body>
 </html>
