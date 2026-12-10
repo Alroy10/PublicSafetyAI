@@ -1,11 +1,15 @@
-from flask import Flask, render_template, Response, jsonify
+
+from flask import Flask, render_template, Response, jsonify, request
 from flask import send_from_directory
 import cv2
 import os
-from detector import get_frame
-from status import get_status
+import numpy as np
 import pandas as pd
 from pathlib import Path
+
+from detector import process_frame
+from status import get_status
+
 app = Flask(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -13,46 +17,47 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 LOG_FILE = BASE_DIR / "logs" / "events.csv"
 EVIDENCE_DIR = BASE_DIR / "evidence"
 
-def generate_frames():
-
-    while True:
-
-        frame = get_frame()
-
-        if frame is None:
-            break
-
-        ret, buffer = cv2.imencode(".jpg", frame)
-
-        frame_bytes = buffer.tobytes()
-
-        yield (
-            b'--frame\r\n'
-            b'Content-Type: image/jpeg\r\n\r\n' +
-            frame_bytes +
-            b'\r\n'
-        )
-
-
-
 
 @app.route("/")
 def index():
     return render_template("index.html")
 
 
-@app.route("/video_feed")
-def video_feed():
+@app.route("/process_frame", methods=["POST"])
+def process_webcam_frame():
+
+    if "frame" not in request.files:
+        return jsonify({"error": "No frame received"}), 400
+
+    image_bytes = request.files["frame"].read()
+
+    frame_array = np.frombuffer(image_bytes, np.uint8)
+    frame = cv2.imdecode(frame_array, cv2.IMREAD_COLOR)
+
+    if frame is None:
+        return jsonify({"error": "Invalid image"}), 400
+
+    # Resize frame to reduce processing time
+    frame = cv2.resize(frame, (640, 480))
+
+    processed_frame = process_frame(frame)
+
+    success, buffer = cv2.imencode(".jpg", processed_frame)
+
+    if not success:
+        return jsonify({"error": "Image processing failed"}), 500
+
     return Response(
-        generate_frames(),
-        mimetype="multipart/x-mixed-replace; boundary=frame"
+        buffer.tobytes(),
+        mimetype="image/jpeg"
     )
 
+
 @app.route("/status")
-
 def status():
-
     return jsonify(get_status())
+
+
 @app.route("/incidents")
 def incidents():
 
@@ -62,12 +67,11 @@ def incidents():
     df = pd.read_csv(LOG_FILE)
 
     latest = df.tail(10)
-
     latest = latest.iloc[::-1]
 
-    return latest.to_json(
-        orient="records"
-    )
+    return latest.to_json(orient="records")
+
+
 @app.route("/statistics")
 def statistics():
 
@@ -87,6 +91,7 @@ def statistics():
 
     return jsonify(stats)
 
+
 @app.route("/latest_evidence")
 def latest_evidence():
 
@@ -100,9 +105,9 @@ def latest_evidence():
 
     latest = max(images, key=os.path.getmtime)
 
-    return jsonify({
-        "image": latest.name
-    })
+    return jsonify({"image": latest.name})
+
+
 @app.route("/evidence/<filename>")
 def evidence(filename):
 
@@ -110,5 +115,7 @@ def evidence(filename):
         EVIDENCE_DIR,
         filename
     )
+
+
 if __name__ == "__main__":
     app.run(debug=True)
