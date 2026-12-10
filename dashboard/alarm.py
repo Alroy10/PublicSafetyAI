@@ -1,23 +1,15 @@
-import pygame
 
-pygame.mixer.init()
-
-pygame.mixer.music.load(r"C:\PublicSafetyAI\assests\alarm.mp3")
+# Server-side audio is disabled for cloud deployment.
+# Browser-side alarms will be implemented separately.
 
 alarm_playing = False
 
 
 def start_alarm():
     global alarm_playing
-
-    if not alarm_playing:
-        pygame.mixer.music.play(-1)  # loop forever
-        alarm_playing = True
+    alarm_playing = True
 
 
 def stop_alarm():
     global alarm_playing
-
-    if alarm_playing:
-        pygame.mixer.music.stop()
-        alarm_playing = False
+    alarm_playing = False
