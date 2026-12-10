@@ -3,7 +3,9 @@ from pathlib import Path
 from datetime import datetime
 
 # Folder for screenshots
-EVIDENCE_DIR = Path(r"C:\PublicSafetyAI\evidence")
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+EVIDENCE_DIR = BASE_DIR / "evidence"
 EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
 
 last_saved = None
