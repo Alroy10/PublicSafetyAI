@@ -6,8 +6,14 @@ from alarm import start_alarm, stop_alarm
 from evidence import save_evidence
 from logger import log_event
 from status import update_status
-# Load YOLO model
-model = YOLO(r"C:\PublicSafetyAI\models\best.pt")
+
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+MODEL_PATH = BASE_DIR / "models" / "best.pt"
+
+model = YOLO(str(MODEL_PATH))
 
 
 
