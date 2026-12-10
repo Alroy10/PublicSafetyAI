@@ -1,7 +1,7 @@
 ultralytics
-opencv-python
+opencv-python-headless
 flask
-pygame
+gunicorn
 pandas
 pyyaml
 torch
