@@ -7,8 +7,11 @@ from status import get_status
 import pandas as pd
 from pathlib import Path
 app = Flask(__name__)
-LOG_FILE = Path(r"C:\PublicSafetyAI\logs\events.csv")
-EVIDENCE_DIR = Path(r"C:\PublicSafetyAI\evidence")
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+LOG_FILE = BASE_DIR / "logs" / "events.csv"
+EVIDENCE_DIR = BASE_DIR / "evidence"
 
 def generate_frames():
 
